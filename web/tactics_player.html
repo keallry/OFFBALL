@@ -1,0 +1,412 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>绿茵智析 · 2D 战术板</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;background:#081511;color:#e6f5f0;font:14px/1.4 "Microsoft YaHei",system-ui,sans-serif}body{display:grid;place-items:center}body.full{min-height:100vh;padding:16px}
+#pv2d{width:100%;max-width:948px;border:1px solid #24453c;border-radius:18px;background:#0d211c;overflow:hidden;padding:14px 17px 13px}
+.full #pv2d{max-width:min(1260px,calc(178vh - 324px))}
+.top,.controls,.legend,.options,.footer,.timebar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.top,.footer{justify-content:space-between}.top{margin-bottom:10px}.legend{gap:14px}.legend span{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+i{width:10px;height:10px;border-radius:50%;display:inline-block}.sub{font-size:12px;color:#a5bfb7}
+button,select{background:#152f29;color:#e8f8f1;border:1px solid #2b4d43;font:inherit;cursor:pointer;border-radius:8px;padding:7px 11px;white-space:nowrap}
+button:hover,select:hover{background:#214137;border-color:#6ead99}button[aria-pressed=true]{color:#67edbd;background:#113e31;border-color:#357561}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #a0ffe1;outline-offset:2px}
+#play{min-width:83px;background:#52e2a7;color:#062119;border-color:#52e2a7;font-weight:750}
+#play:hover{background:#88fac6}button:disabled{opacity:.4;cursor:default}
+canvas{display:block;max-width:100%;width:100%;height:auto;border-radius:11px;background:#105845;cursor:crosshair;touch-action:manipulation}
+.timebar{gap:14px;flex-wrap:nowrap;margin:11px 0}output{font-variant-numeric:tabular-nums;color:#b4d3c8;font-size:13px;white-space:nowrap}
+input[type=range]{flex:1;min-width:55px;cursor:pointer;accent-color:#56e9b0}
+.footer{border-top:1px solid #204036;margin-top:12px;padding-top:9px;font-size:12px;color:#adcbc0}
+#frame{font-variant-numeric:tabular-nums}.options button{padding:5px 9px;font-size:13px}
+#status{color:#89edbd}.controls #trail{margin-left:auto}.full header{display:flex;align-items:center;justify-content:space-between;margin:0 0 14px;letter-spacing:.04em}header{display:none}
+@media(max-width:690px){#pv2d{padding:10px}.legend{gap:7px}.legend span{font-size:12px}.controls,.options{gap:5px}.controls button,.controls select{font-size:12px;padding:6px 8px}#play{min-width:65px}.timebar{gap:5px}.footer{display:grid;gap:4px}.full #pv2d{max-width:100%}}
+
+body{display:block}body.full{display:grid;padding:10px}
+#pv2d,.full #pv2d{max-width:1440px;margin:0 auto;padding:12px 14px 10px;}
+body.full #pv2d{width:calc(100vw - 20px);max-width:1440px}
+#pv2d.solo{max-width:990px}
+.twins{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.pane{min-width:0}
+.pane h3{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:650;margin:0 0 8px;color:#e0f7ec}
+.pane h3 span{font-size:12px;font-weight:400;color:#92bdae}
+.screen{display:grid;place-items:center;background:#0e4536;border-radius:10px;overflow:hidden;position:relative;aspect-ratio:16/9;width:100%}
+#picture{background:#020705;cursor:pointer}
+video{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:contain}
+#center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:1px solid #c7ffecca;background:#062019cc;color:white;width:52px;height:52px;border-radius:50%;font-size:21px;padding:0 0 0 4px;pointer-events:none}
+#pv2d[data-view="pitch"] .film,#pv2d[data-view="source"] .map{display:none}
+#pv2d:not([data-view="sync"]) .twins{grid-template-columns:1fr}
+#pv2d:not([data-view="sync"]) .screen{max-height:min(68vh,340px);aspect-ratio:auto;height:min(50vw,340px)}
+#pv2d:not([data-view="sync"]) canvas{height:100%;width:100%;object-fit:contain}
+.full #pv2d:not([data-view="sync"]) .screen,:fullscreen #pv2d .screen,#pv2d:fullscreen:not([data-view="sync"]) .screen{height:min(50vw,67vh);max-height:67vh}
+#pv2d:fullscreen{display:flex;flex-direction:column;justify-content:center;max-width:none;border-radius:0;padding:2.2vw;background:#05130f}
+#pv2d:fullscreen .top{margin-bottom:22px}
+.screen canvas{touch-action:manipulation;aspect-ratio:2}
+.pane .badge{color:#69e8b8}
+#pv2d .controls{gap:7px}
+#pv2d .controls button,#pv2d .controls select{padding:7px 10px}
+#pv2d .options select{font-size:13px;padding:5px 8px}
+#pv2d .controls #frame{margin-left:auto;font-size:13px}
+#pv2d .options{margin-left:auto}
+#pv2d .timebar{margin:12px 0 9px}
+#pv2d input[type=range]{height:21px}
+#pv2d .footer{margin-top:10px}
+#msg{font-size:13px;color:#ffce86;padding-top:6px}
+[hidden]{display:none!important}
+@media(max-width:795px){
+ #pv2d{padding:9px}
+ .top{gap:6px}.options{gap:4px}
+ .options button,#pv2d .options select,#pv2d .controls button,#pv2d .controls select{font-size:12px;padding:5px 7px}
+ #pv2d .legend{gap:7px}#pv2d .controls{gap:5px}
+ #pv2d .footer{gap:3px}#pv2d .timebar{margin:6px 0}
+}
+@media(max-width:640px){
+ .twins{grid-template-columns:1fr;gap:6px}
+ .pane h3{margin:0 0 4px;font-size:13px}
+ .screen{max-height:30vh;aspect-ratio:16/9;max-width:440px;margin:auto}
+ .screen canvas{object-fit:contain;width:100%;height:100%}
+ #pv2d[data-view="sync"] .screen{height:min(44vw,154px);aspect-ratio:auto;max-height:none}
+ #pv2d .top{margin-bottom:6px}
+ #pv2d .legend{display:none}
+ #pv2d .options{margin:0;justify-content:space-between;width:100%}
+ #pv2d .controls #frame{font-size:12px}
+ #pv2d .controls button,#pv2d .controls select{padding:6px;font-size:12px}
+ #pv2d #home{display:none}
+ #pv2d #hint{display:none}
+ #center{width:40px;height:40px;font-size:16px}
+}
+
+#picture #overlay{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;object-fit:contain;background:none;pointer-events:none}
+#legend{display:flex!important;gap:12px;line-height:1.6}
+#legend span{white-space:nowrap}
+#legend i{border:1px solid #ffffff52}
+#legend .ball i{background:none!important;border:2px solid #ffb22e;box-shadow:0 0 0 1px #613f0a}
+#ballstate{color:#ffcd70}
+#nextBall{font-size:12px;padding:2px 7px;margin-left:6px;border-color:#665022;color:#ffde98}
+#pv2d .options{gap:6px}
+#pv2d .options button{font-size:13px}
+#pv2d #teamReadout{color:#b8d9ce}
+#pv2d #center{top:auto;left:12px;bottom:12px;width:32px;height:32px;font-size:13px;transform:none}
+@media(max-width:900px){
+ #legend{gap:10px;width:100%}#legend span{font-size:12px;gap:4px}
+ #pv2d .options{margin-left:0}
+}
+@media(max-width:640px){
+ #pv2d .options{gap:4px}#pv2d .options button,#pv2d .options select{font-size:11px;padding:5px}
+ #pv2d #teamReadout{display:none}
+ #pv2d .footer{display:flex;justify-content:space-between;gap:4px;margin-top:6px;padding-top:5px}
+ #pv2d #legend{gap:6px;justify-content:space-between}#legend span{font-size:11px}
+ #pv2d #legend i{width:8px;height:8px}#pv2d #frame{font-size:11px}
+ #pv2d #center{bottom:5px;left:5px}
+ #pv2d[data-view="sync"] .screen{height:min(43vw,150px)}
+}
+</style></head>
+<body><main id="pv2d">
+<header><b>绿茵智析　 /　 2D 战术板</b><span class="sub">本地回放</span></header>
+<div class="top"><div class="legend" id="legend"></div><div class="options">
+<select id="layout" aria-label="画面布局"><option value="sync">同步对照</option><option value="source">放大原片</option><option value="pitch">放大战术板</option></select>
+<button id="marks" aria-pressed="true" title="在原片上显示或隐藏球员脚环和足球标记">原片标记</button><button id="heat" aria-pressed="false">活动热区</button><button id="ids" aria-pressed="true">编号</button>
+<button id="trail" aria-pressed="true">轨迹</button></div></div>
+<div class="twins">
+<section class="pane film"><h3>导入的原片<span id="rawlabel">原始录像</span></h3>
+<div class="screen" id="picture"><video playsinline id="source" aria-label="导入的比赛原片"></video><canvas id="overlay" width="1400" height="788" aria-hidden="true"></canvas><button id="center" tabindex="-1" aria-hidden="true">▶</button></div></section>
+<section class="pane map"><h3>2D 战术板<span class="badge" id="tracking">跟随原片</span></h3><div class="screen">
+<canvas id="field" width="1840" height="920" role="img" aria-label="二维球场和当前帧的人物位置"></canvas></div></section></div><div id="msg" role="status" hidden></div>
+<div class="timebar"><output id="clock"></output><input type="range" id="seek" step="1" min="0" value="0" aria-label="拖动回放进度"><output id="end"></output></div>
+<div class="controls">
+<button id="play">▶ 播放</button><button id="back" title="上一帧（左方向键）">上一帧</button><button id="next" title="下一帧（右方向键）">下一帧</button>
+<button id="home">回到起点</button>
+<select id="speed" aria-label="回放速度"><option value=".25">0.25 倍</option><option value=".5">0.5 倍</option><option value="1" selected>1 倍</option><option value="2">2 倍</option><option value="4">4 倍</option></select>
+<button id="sound">静音</button><button id="full">全屏</button><span id="frame" class="sub" style="margin-left:auto"></span>
+</div>
+<div class="footer"><span id="status"></span><span id="teamReadout"></span><span><span id="ballstate"></span><button id="nextBall" hidden>下一次有球</button></span><span id="hint" hidden></span></div>
+</main>
+<script id="points" type="application/json">__DATA__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), data=JSON.parse($('points').textContent), rows=data.rows, N=rows.length;
+const motion=data.mode==='motion',scr=data.mode==='screen',approx=data.mode==='approx', C=$('field'), g=C.getContext('2d'), colors=motion?['#479bff','#fffefa','#98a5ac']:['#4ca4ff','#ffe66f','#98a5ac'], neutral='#fb82e0',orange='#ffb31c';
+if(window.top===window)document.body.classList.add('full');
+const x=p=>29+p*862/700, y=p=>14.5+p*431/350;
+const show=(b,on)=>$(b).setAttribute('aria-pressed',String(on)), yes=b=>$(b).getAttribute('aria-pressed')==='true';
+const L=s=>String(s).padStart(2,'0'), fmt=t=>L(Math.floor(t/60))+':'+L(Math.floor(t%60))+'.'+L(Math.floor((t%1)*100+.0001));
+const color=t=>colors[t]||neutral,inside=p=>p[2]>=0&&p[2]<=700&&p[3]>=0&&p[3]<=350;
+let index=rows.findIndex(row=>row[2].some(inside)&&row[2].some(p=>p[1]===1));
+if(index<0)index=Math.max(0,rows.findIndex(row=>row[2].some(inside)));
+let playing=false,selected=null,started=false,epoch=0,from=0,raf=null;
+$('seek').max=N-1;$('end').textContent=fmt(rows[N-1][0]);
+$('tracking').textContent=motion?'画面点位 · 跟随镜头':(approx?'旧标定 · 位置示意':'球场投影');
+if(motion)show('ids',false);
+if(scr){$('ids').hidden=true;$('trail').hidden=true;show('ids',false);show('trail',false)}
+const kitReady=motion&&data.kits?.labels?.length===2;
+const labels=kitReady?data.kits.labels:['甲队','乙队'];
+const oc=$('overlay'),og=oc.getContext('2d');
+const kinds=rows.some(r=>r[2].some(p=>p[1]===-1));
+const hasUnknown=rows.some(r=>r[2].some(p=>p[1]===2));
+const hasBall=rows.some(r=>!!r[3]);
+const keyItems=motion&&!kitReady?[[2,'未分队']]:[[0,labels[0]],[1,labels[1]]];
+if(kinds)keyItems.push([-1,'疑似裁判']);
+if(hasUnknown&&kitReady)keyItems.push([2,'未定']);
+if(hasBall||kitReady)keyItems.push([3,'足球']);
+for(const [t,name] of keyItems){
+ const entry=document.createElement('span'),dot=document.createElement('i');
+ if(t===3)entry.className='ball';
+ dot.style.background=t===3?orange:color(t);
+ entry.append(dot,document.createTextNode(String(name).slice(0,9)));
+ $('legend').appendChild(entry);
+}
+$('marks').hidden=!(motion&&data.media?.length);
+$('marks').onclick=()=>{show('marks',!yes('marks'));draw()};
+$('nextBall').onclick=()=>{
+ for(let step=1;step<N;step++){
+  const k=(index+step)%N;
+  if(rows[k][3]&&data.ballStatus?.[k]!==2){go(k);return}
+ }
+};
+function ballMark(ctx,X,Y,R,estimated,video){
+ ctx.save();ctx.translate(X,Y);
+ ctx.lineJoin='round';
+ const ink='#15281d',gold=estimated?'#ffd578':orange;
+ // Keep the ball itself visible on the film, even when paused.
+ if(estimated)ctx.setLineDash([5,3]);
+ ctx.beginPath();ctx.arc(0,0,R,0,Math.PI*2);
+ if(!video){ctx.fillStyle=gold;ctx.fill()}
+ ctx.strokeStyle=ink;ctx.lineWidth=video?5:6;ctx.stroke();
+ ctx.strokeStyle=video?gold:'#fff5cf';ctx.lineWidth=video?2.9:2.5;ctx.stroke();
+ ctx.setLineDash([]);
+ if(!video){
+  ctx.fillStyle='#4e2f03';ctx.beginPath();ctx.arc(0,0,3.6,0,Math.PI*2);ctx.fill()
+ }
+ if(Y<3.5*R)ctx.rotate(Math.PI);
+ ctx.beginPath();ctx.moveTo(0,-R-3);ctx.lineTo(-.70*R,-R-13);
+ ctx.lineTo(.70*R,-R-13);ctx.closePath();
+ ctx.strokeStyle=ink;ctx.lineWidth=3;ctx.stroke();ctx.fillStyle=gold;ctx.fill();ctx.restore()
+}
+function annotations(people,ball,estimate){
+ const enabled=hasVideo&&motion&&yes('marks');
+ oc.hidden=!enabled;
+ oc.dataset.ball=enabled&&ball?(estimate?'estimated':'detected'):'none';
+ if(!enabled)return;
+ const ratio=v.videoWidth&&v.videoHeight?v.videoWidth/v.videoHeight:16/9;
+ const h=Math.round(1400/ratio);
+ if(oc.height!==h){oc.height=h}
+ og.setTransform(oc.width/700,0,0,oc.height/350,0,0);
+ og.clearRect(0,0,700,350);
+ for(const [id,team,u,w] of people){
+  const focus=id===selected;
+  og.save();og.translate(u,w+1.4);
+  og.globalAlpha=(selected!==null&&!focus) ? .44 : 1;
+  if(team===2)og.setLineDash([4,2.5]);
+  og.beginPath();og.ellipse(0,0,focus?12:9,focus?4.8:3.5,0,0,Math.PI*2);
+  og.lineWidth=5.3;og.strokeStyle='#041923dc';og.stroke();
+  og.lineWidth=3;og.strokeStyle=color(team);og.stroke();
+  og.setLineDash([]);
+  if(yes('ids')||focus){
+   og.font='bold 13px Arial';og.textAlign='center';og.textBaseline='middle';
+   og.strokeStyle='#021210';og.lineWidth=3;og.strokeText(String(id),0,13);
+   og.fillStyle=color(team);og.fillText(String(id),0,13);
+  }
+  og.restore();
+ }
+ if(ball)ballMark(og,ball[0],ball[1],11,estimate,true);
+}
+function line(a,b,c,d){g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke()}
+function circle(a,b,r,fill){g.beginPath();g.arc(a,b,r,0,2*Math.PI);if(fill){g.fillStyle=fill;g.fill()}else g.stroke()}
+function pitch(){
+ g.fillStyle='#104939';g.fillRect(0,0,920,460);
+ const grass=g.createLinearGradient(0,0,860,445);grass.addColorStop(0,'#16664e');grass.addColorStop(1,'#0a493b');
+ g.fillStyle=grass;g.fillRect(29,14.5,862,431);
+ for(let i=0;i<12;i+=2){g.fillStyle='#b8ffb30b';g.fillRect(29+i*862/12,14.5,862/12,431)}
+ g.lineWidth=1.8;g.strokeStyle='rgba(212,255,230,.77)';g.strokeRect(29,14.5,862,431);
+ line(460,14.5,460,445.5);circle(460,230,64.65);circle(460,230,3,'#e6ffed');
+ for(let mirror=0;mirror<2;mirror++){
+  g.save();if(mirror){g.translate(920,0);g.scale(-1,1)}
+  g.fillStyle='#a0f3cc20';g.fillRect(10,197.7,19,64.6);g.strokeRect(10,197.7,19,64.6);
+  g.beginPath();g.arc(29,196,129.3,-Math.PI/2,0);g.lineTo(158.3,264);g.arc(29,264,129.3,0,Math.PI/2);g.stroke();
+  circle(158.3,230,2.6,'#d2eddf');circle(244.5,230,2,'#c1e5d2');
+  g.beginPath();g.arc(29,14.5,9,0,Math.PI/2);g.stroke();g.beginPath();g.arc(29,445.5,9,-Math.PI/2,0);g.stroke();
+  g.restore()
+ }
+}
+const trailMap=new Map();
+function drawTrails(){
+ const active=new Set(rows[index][2].map(p=>p[0]));
+ trailMap.clear();g.lineCap='round';
+ for(let f=index;f>=0&&rows[index][0]-rows[f][0]<.85;f--){
+  for(const p of rows[f][2]){
+   if(!inside(p)||p[0]<=0||!active.has(p[0])||selected!==null&&selected!==p[0])continue;
+   const last=trailMap.get(p[0]);
+   if(last&&last.f===f+1&&rows[last.f][0]-rows[f][0]<.22&&Math.hypot(p[2]-last.p[2],p[3]-last.p[3])<52){
+    g.globalAlpha=.74*(1-(rows[index][0]-rows[f][0])/.9);g.lineWidth=selected===null?3:4;
+    g.strokeStyle=color(p[1]);line(x(last.p[2]),y(last.p[3]),x(p[2]),y(p[3]))
+   }
+   trailMap.set(p[0],{p,f})
+  }
+ }
+ g.globalAlpha=1
+}
+let heatKey='',map;
+function heat(){
+ const key=String(selected);
+ if(key!==heatKey){
+  map=document.createElement('canvas');map.width=920;map.height=460;
+  const ctx=map.getContext('2d'),w=115,h=58,field=new Float32Array(w*h);
+  for(const row of rows)for(const p of row[2]){
+   if(!inside(p)||selected!==null&&p[0]!==selected)continue;
+   const X=Math.round(x(p[2])/8),Y=Math.round(y(p[3])/8);
+   for(let j=-7;j<=7;j++)for(let i=-7;i<=7;i++)
+    if(X+i>=0&&X+i<w&&Y+j>=0&&Y+j<h)field[(Y+j)*w+X+i]+=Math.exp(-(i*i+j*j)/15);
+  }
+  const mx=Math.max(1,...field);
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+   const v=Math.pow(field[j*w+i]/mx,.66);if(v<.08)continue;
+   ctx.fillStyle='hsla('+(165-163*v)+',98%,57%,'+Math.min(.85,v*1.3)+')';ctx.fillRect(i*8-4,j*8-4,8.5,8.5);
+  }
+  heatKey=key
+ }
+ g.save();g.beginPath();g.rect(29,14.5,862,431);g.clip();g.filter='blur(5px)';g.drawImage(map,0,0);g.restore();
+}
+function draw(){
+ const [t,frame,markers,ball]=rows[index];
+ $('center').hidden=!hasVideo||playing||index!==0;
+ g.setTransform(2,0,0,2,0,0);pitch();if(yes('heat'))heat();if(yes('trail'))drawTrails();
+ const seen=markers.filter(inside);
+ for(const p of seen){
+  const X=x(p[2]),Y=y(p[3]),focus=selected===p[0];
+  g.globalAlpha=selected===null||focus?1:.36;
+  if(focus){g.lineWidth=2.4;g.strokeStyle='#ffffff';circle(X,Y,18)}
+  const R=yes('ids')&&p[0]>0?(motion?15:12):(motion?10:8);
+  circle(X,Y+1.8,R+2,'#061712a0');circle(X,Y,R,color(p[1]));g.strokeStyle=p[1]===1?'#0f2937':'#eaffff';g.lineWidth=1.9;circle(X,Y,R);
+  if(yes('ids')&&p[0]>0){g.fillStyle='#091b26';g.font='bold '+(p[0]>99?'13':(motion?'16':'13'))+'px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(String(p[0]),X,Y+.8)}
+ }
+ g.globalAlpha=1;
+  const found=ball&&inside([0,0,...ball])?ball:null;
+ const estimated=!!found&&data.ballStatus?.[index]===2;
+ if(found)ballMark(g,x(found[0]),y(found[1]),11,estimated,false);
+ annotations(seen,found,estimated);
+ $('ballstate').textContent=found?(estimated?'足球 · 短时补点':'足球 · 已定位'):'足球 · 未检出';
+ $('nextBall').hidden=!!found||!hasBall;
+ $('teamReadout').textContent=(kitReady||!motion)?labels.map((label,i)=>label+' '+seen.filter(p=>p[1]===i).length).join('　'):'';
+
+ $('seek').value=index;$('clock').textContent=fmt(t);
+ $('frame').textContent='第 '+(index+1)+' / '+N+(scr?' 个采样点':' 帧');
+ $('status').textContent=(selected!==null?'选中 #'+selected+'　':'')+'画面内 '+seen.length+' 人'+(markers.length>seen.length?' · 超出边界 '+(markers.length-seen.length)+' 个':'')+(yes('heat')?'　全片热区':'');
+ $('hint').textContent=motion?'点选短轨迹 · 编号非球衣号':scr?'原画面比例映射 · 非实测场地坐标':(approx?'旧标定示意 · 不可测距　':'')+(selected===null?'点选编号跟踪 · 编号非球衣号':'点击空白取消选择');
+}
+const hasVideo=!!data.media?.length,v=$('source'), card=$('pv2d');
+let cb=null;
+function at(t){
+ let lo=0,hi=N;
+ while(lo<hi){const mid=(lo+hi)>>1;if(rows[mid][0]<=t+.001)lo=mid+1;else hi=mid}
+ return Math.max(0,lo-1)
+}
+function reflect(t){
+ if(!Number.isFinite(t))return;
+ const i=at(t);
+ if(index!==i){index=i;draw()}
+}
+function state(active){
+ playing=active;$('play').textContent=active?'Ⅱ 暂停':'▶ 播放';
+ $('center').hidden=active||!hasVideo||index!==0;
+}
+function cancel(){
+ cancelAnimationFrame(raf);raf=null;
+ if(cb!==null&&v.cancelVideoFrameCallback)v.cancelVideoFrameCallback(cb);
+ cb=null;
+}
+function pause(){
+ if(hasVideo&&!v.paused)v.pause();
+ state(false);cancel();
+}
+function go(k){
+ pause();started=true;index=Math.max(0,Math.min(N-1,k));
+ if(hasVideo&&v.readyState>=1)v.currentTime=rows[index][0]+.0002;
+ draw();
+}
+function tick(now){
+ if(!playing)return;
+ const target=from+(now-epoch)/1000*Number($('speed').value);
+ reflect(target);
+ if(index===N-1){pause();return}
+ raf=requestAnimationFrame(tick)
+}
+function follow(){
+ if(!playing||!hasVideo)return;
+ const update=t=>{
+  if(!playing)return;
+  if(!v.seeking)reflect(t);
+  if(t>=rows[N-1][0]-.0002&&Math.abs(v.duration-t)>.1){pause();return}
+  follow()
+ };
+ if(v.requestVideoFrameCallback)cb=v.requestVideoFrameCallback((_,metadata)=>update(metadata.mediaTime));
+ else raf=requestAnimationFrame(()=>update(v.currentTime));
+}
+function toggle(){
+ if(playing){pause();return}
+ if(!started||index===N-1){
+  index=0;
+  if(hasVideo&&v.readyState>=1)v.currentTime=rows[0][0];
+  draw()
+ }
+ started=true;
+ if(hasVideo){
+  v.playbackRate=Number($('speed').value);
+  v.play().catch(e=>{if(e.name!=='AbortError')message('当前浏览器不能播放此格式，请下载导入的原片。')});
+ }else{
+  state(true);epoch=performance.now();from=rows[index][0];raf=requestAnimationFrame(tick)
+ }
+}
+function message(msg){$('msg').hidden=!msg;$('msg').textContent=msg}
+function layout(){
+ card.dataset.view=hasVideo?$('layout').value:'pitch';
+}
+$('layout').onchange=layout;
+if(hasVideo){
+ index=0;started=true;v.playsInline=true;v.preload='auto';
+ let mediaIndex=0;
+ const loadMedia=()=>{v.src=data.media[mediaIndex][0];v.load()};
+ v.addEventListener('error',()=>{
+  if(mediaIndex+1<data.media.length){mediaIndex++;loadMedia()}
+  else message('原片解码失败。请下载原片，或改用支持 MP4 播放的浏览器。')
+ });
+ v.onloadedmetadata=()=>{
+  draw();
+  message("");
+  if(rows[index][0]>0)v.currentTime=rows[index][0];
+  if(data.media[mediaIndex][1]==='video/webm'){$('rawlabel').textContent='兼容预览 · 静音';$('sound').hidden=true}
+  else $('rawlabel').textContent=v.videoWidth+' × '+v.videoHeight;
+ };
+ v.addEventListener('playing',()=>{cancel();state(true);follow()});
+ v.addEventListener('pause',()=>{state(false);cancel();if(!v.seeking)reflect(v.currentTime)});
+ v.addEventListener('seeked',()=>{reflect(v.currentTime);if(playing){cancel();follow()}});
+ v.addEventListener('ended',()=>{pause();index=N-1;draw()});
+ v.addEventListener('timeupdate',()=>{if(!v.seeking&&!playing)reflect(v.currentTime)});
+ $('picture').onclick=toggle;
+ $('sound').onclick=()=>{v.muted=!v.muted;$('sound').textContent=v.muted?'开启声音':'静音'};
+ loadMedia();
+}else{
+ $('layout').hidden=true;$('sound').hidden=true;card.classList.add('solo');
+}
+layout();
+$('full').hidden=!document.fullscreenEnabled;
+$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await card.requestFullscreen()}catch{message('此窗口不支持全屏，可切换到放大视图。')}};
+document.addEventListener('fullscreenchange',()=>{$('full').textContent=document.fullscreenElement?'退出全屏':'全屏'});
+$('play').onclick=toggle;$('back').onclick=()=>go(index-1);$('next').onclick=()=>go(index+1);$('home').onclick=()=>go(0);
+$('speed').onchange=()=>{if(hasVideo)v.playbackRate=Number($('speed').value);else{epoch=performance.now();from=rows[index][0]}};
+$('seek').oninput=e=>go(Number(e.target.value));
+for(const name of ['heat','ids','trail'])$(name).onclick=()=>{show(name,!yes(name));draw()};
+C.onclick=e=>{
+ if(scr)return;
+ const r=C.getBoundingClientRect(),scale=Math.min(r.width/920,r.height/460);
+ const X=(e.clientX-r.left-r.width/2)/scale+460,Y=(e.clientY-r.top-r.height/2)/scale+230;
+ let dist=22,pick=null;
+ for(const p of rows[index][2]){
+  const d=Math.hypot(x(p[2])-X,y(p[3])-Y);if(inside(p)&&p[0]>0&&d<dist){dist=d;pick=p[0]}
+ }
+ selected=selected===pick?null:pick;draw()
+};
+document.addEventListener('keydown',e=>{
+ if(['INPUT','SELECT','BUTTON'].includes(e.target.tagName))return;
+ if(e.key==='ArrowRight')go(index+1);else if(e.key==='ArrowLeft')go(index-1);else if(e.code==='Space'){e.preventDefault();toggle()}
+});
+if(N===1)for(const id of ['play','seek','back','next'])$(id).disabled=true;
+draw();
+</script></body></html>
